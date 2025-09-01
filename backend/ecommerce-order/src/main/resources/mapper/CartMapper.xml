@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ecommerce.order.mapper.CartMapper">
+    
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.ecommerce.common.entity.Cart">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="product_id" property="productId" jdbcType="BIGINT"/>
+        <result column="quantity" property="quantity" jdbcType="INTEGER"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+        <result column="deleted" property="deleted" jdbcType="INTEGER"/>
+    </resultMap>
+    
+    <!-- 根据用户ID查询购物车列表 -->
+    <select id="selectByUserId" resultMap="BaseResultMap">
+        SELECT * FROM cart
+        WHERE user_id = #{userId}
+        AND deleted = 0
+        ORDER BY create_time DESC
+    </select>
+    
+    <!-- 根据用户ID和商品ID查询购物车项 -->
+    <select id="selectByUserIdAndProductId" resultMap="BaseResultMap">
+        SELECT * FROM cart
+        WHERE user_id = #{userId}
+        AND product_id = #{productId}
+        AND deleted = 0
+        LIMIT 1
+    </select>
+    
+    <!-- 根据用户ID和商品ID列表查询购物车列表 -->
+    <select id="selectByUserIdAndProductIds" resultMap="BaseResultMap">
+        SELECT * FROM cart
+        WHERE user_id = #{userId}
+        AND product_id IN
+        <foreach collection="productIds" item="productId" open="(" separator="," close=")">
+            #{productId}
+        </foreach>
+        AND deleted = 0
+        ORDER BY create_time DESC
+    </select>
+    
+    <!-- 根据用户ID和商品ID删除购物车项 -->
+    <delete id="deleteByUserIdAndProductId">
+        UPDATE cart
+        SET deleted = 1, update_time = NOW()
+        WHERE user_id = #{userId}
+        AND product_id = #{productId}
+        AND deleted = 0
+    </delete>
+    
+    <!-- 根据用户ID和商品ID列表批量删除购物车项 -->
+    <delete id="batchDeleteByUserIdAndProductIds">
+        UPDATE cart
+        SET deleted = 1, update_time = NOW()
+        WHERE user_id = #{userId}
+        AND product_id IN
+        <foreach collection="productIds" item="productId" open="(" separator="," close=")">
+            #{productId}
+        </foreach>
+        AND deleted = 0
+    </delete>
+    
+    <!-- 根据购物车ID列表批量删除购物车项 -->
+    <delete id="batchDeleteByIds">
+        UPDATE cart
+        SET deleted = 1, update_time = NOW()
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        AND deleted = 0
+    </delete>
+    
+    <!-- 批量更新购物车商品数量 -->
+    <update id="batchUpdateQuantity">
+        <foreach collection="cartItems" item="item" separator=";">
+            UPDATE cart
+            SET quantity = #{item.quantity}, update_time = NOW()
+            WHERE id = #{item.id}
+            AND deleted = 0
+        </foreach>
+    </update>
+    
+    <!-- 清空用户购物车 -->
+    <delete id="clearByUserId">
+        UPDATE cart
+        SET deleted = 1, update_time = NOW()
+        WHERE user_id = #{userId}
+        AND deleted = 0
+    </delete>
+    
+    <!-- 统计用户购物车商品数量 -->
+    <select id="countCartItemsByUserId" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM cart
+        WHERE user_id = #{userId}
+        AND deleted = 0
+    </select>
+    
+    <!-- 统计用户购物车商品总数量 -->
+    <select id="sumCartQuantityByUserId" resultType="java.lang.Long">
+        SELECT COALESCE(SUM(quantity), 0)
+        FROM cart
+        WHERE user_id = #{userId}
+        AND deleted = 0
+    </select>
+    
+    <!-- 检查购物车项是否存在 -->
+    <select id="existsByUserIdAndProductId" resultType="boolean">
+        SELECT COUNT(*) > 0
+        FROM cart
+        WHERE user_id = #{userId}
+        AND product_id = #{productId}
+        AND deleted = 0
+    </select>
+    
+    <!-- 清理过期购物车项（超过指定天数未更新的项目） -->
+    <delete id="cleanExpiredItems">
+        UPDATE cart
+        SET deleted = 1, update_time = NOW()
+        WHERE update_time &lt; #{expireTime}
+        AND deleted = 0
+    </delete>
+    
+    <!-- 根据商品ID查询相关购物车项 -->
+    <select id="selectByProductId" resultMap="BaseResultMap">
+        SELECT * FROM cart
+        WHERE product_id = #{productId}
+        AND deleted = 0
+        ORDER BY create_time DESC
+    </select>
+    
+    <!-- 获取用户最近添加的购物车项 -->
+    <select id="selectRecentByUserId" resultMap="BaseResultMap">
+        SELECT * FROM cart
+        WHERE user_id = #{userId}
+        AND deleted = 0
+        ORDER BY create_time DESC
+        LIMIT #{limit}
+    </select>
+    
+    <!-- 根据时间范围统计购物车项数量 -->
+    <select id="countCartItemsByTimeRange" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM cart
+        WHERE create_time &gt;= #{startTime}
+        AND create_time &lt;= #{endTime}
+        AND deleted = 0
+    </select>
+    
+    <!-- 获取热门购物车商品ID（被添加到购物车次数最多的商品） -->
+    <select id="selectHotCartProductIds" resultType="java.util.Map">
+        SELECT product_id as productId,
+               COUNT(*) as addCount
+        FROM cart
+        WHERE create_time &gt;= #{startTime}
+        AND create_time &lt;= #{endTime}
+        AND deleted = 0
+        GROUP BY product_id
+        ORDER BY addCount DESC
+        LIMIT #{limit}
+    </select>
+    
+    <!-- 根据购物车ID列表查询购物车项 -->
+    <select id="selectByIds" resultMap="BaseResultMap">
+        SELECT * FROM cart
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        AND deleted = 0
+        ORDER BY create_time DESC
+    </select>
+    
+    <!-- 增加购物车商品数量 -->
+    <update id="increaseQuantity">
+        UPDATE cart
+        SET quantity = quantity + #{increment}, update_time = NOW()
+        WHERE id = #{cartId}
+        AND deleted = 0
+    </update>
+    
+    <!-- 减少购物车商品数量 -->
+    <update id="decreaseQuantity">
+        UPDATE cart
+        SET quantity = GREATEST(quantity - #{decrement}, 1), update_time = NOW()
+        WHERE id = #{cartId}
+        AND deleted = 0
+    </update>
+    
+    <!-- 设置购物车商品数量 -->
+    <update id="setQuantity">
+        UPDATE cart
+        SET quantity = #{quantity}, update_time = NOW()
+        WHERE id = #{cartId}
+        AND deleted = 0
+    </update>
+    
+    <!-- 检查购物车项是否存在（根据ID） -->
+    <select id="existsById" resultType="boolean">
+        SELECT COUNT(*) > 0
+        FROM cart
+        WHERE id = #{id}
+        AND deleted = 0
+    </select>
+    
+    <!-- 获取购物车项详情（根据ID） -->
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT * FROM cart
+        WHERE id = #{id}
+        AND deleted = 0
+        LIMIT 1
+    </select>
+    
+    <!-- 合并购物车（将源用户的购物车合并到目标用户） -->
+    <update id="mergeCart">
+        UPDATE cart
+        SET user_id = #{targetUserId}, update_time = NOW()
+        WHERE user_id = #{sourceUserId}
+        AND product_id NOT IN (
+            SELECT product_id FROM cart
+            WHERE user_id = #{targetUserId}
+            AND deleted = 0
+        )
+        AND deleted = 0
+    </update>
+    
+    <!-- 删除重复的购物车项（合并时处理重复商品） -->
+    <delete id="deleteDuplicateItems">
+        UPDATE cart
+        SET deleted = 1, update_time = NOW()
+        WHERE user_id = #{sourceUserId}
+        AND product_id IN (
+            SELECT product_id FROM cart
+            WHERE user_id = #{targetUserId}
+            AND deleted = 0
+        )
+        AND deleted = 0
+    </delete>
+    
+</mapper>

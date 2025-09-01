@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ecommerce.user.mapper.UserAddressMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.ecommerce.common.domain.entity.UserAddress">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="receiver_name" property="receiverName" jdbcType="VARCHAR"/>
+        <result column="receiver_phone" property="receiverPhone" jdbcType="VARCHAR"/>
+        <result column="province" property="province" jdbcType="VARCHAR"/>
+        <result column="city" property="city" jdbcType="VARCHAR"/>
+        <result column="district" property="district" jdbcType="VARCHAR"/>
+        <result column="detail_address" property="detailAddress" jdbcType="VARCHAR"/>
+        <result column="postal_code" property="postalCode" jdbcType="VARCHAR"/>
+        <result column="is_default" property="isDefault" jdbcType="BOOLEAN"/>
+        <result column="created_time" property="createdTime" jdbcType="TIMESTAMP"/>
+        <result column="updated_time" property="updatedTime" jdbcType="TIMESTAMP"/>
+        <result column="is_deleted" property="isDeleted" jdbcType="BOOLEAN"/>
+    </resultMap>
+
+    <!-- 基础列 -->
+    <sql id="Base_Column_List">
+        id, user_id, receiver_name, receiver_phone, province, city, district, 
+        detail_address, postal_code, is_default, created_time, updated_time, is_deleted
+    </sql>
+
+    <!-- 根据用户ID查询地址列表 -->
+    <select id="findByUserId" parameterType="long" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM user_addresses
+        WHERE user_id = #{userId} AND is_deleted = false
+        ORDER BY is_default DESC, updated_time DESC
+    </select>
+
+    <!-- 根据用户ID查询默认地址 -->
+    <select id="findDefaultByUserId" parameterType="long" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM user_addresses
+        WHERE user_id = #{userId} AND is_default = true AND is_deleted = false
+        LIMIT 1
+    </select>
+
+    <!-- 取消用户所有默认地址 -->
+    <update id="clearDefaultByUserId">
+        UPDATE user_addresses
+        SET is_default = false, updated_time = NOW()
+        WHERE user_id = #{userId} AND is_deleted = false
+    </update>
+
+    <!-- 设置默认地址 -->
+    <update id="setDefaultAddress">
+        UPDATE user_addresses
+        SET is_default = true, updated_time = NOW()
+        WHERE id = #{addressId} AND user_id = #{userId} AND is_deleted = false
+    </update>
+
+    <!-- 检查地址是否属于指定用户 -->
+    <select id="checkAddressBelongsToUser" resultType="boolean">
+        SELECT COUNT(1) > 0
+        FROM user_addresses
+        WHERE id = #{addressId} AND user_id = #{userId} AND is_deleted = false
+    </select>
+
+    <!-- 统计用户地址数量 -->
+    <select id="countByUserId" parameterType="long" resultType="int">
+        SELECT COUNT(1)
+        FROM user_addresses
+        WHERE user_id = #{userId} AND is_deleted = false
+    </select>
+
+    <!-- 根据省市区查询地址 -->
+    <select id="findByRegion" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM user_addresses
+        WHERE is_deleted = false
+        <if test="province != null and province != ''">
+            AND province = #{province}
+        </if>
+        <if test="city != null and city != ''">
+            AND city = #{city}
+        </if>
+        <if test="district != null and district != ''">
+            AND district = #{district}
+        </if>
+        ORDER BY updated_time DESC
+    </select>
+
+    <!-- 根据收货人姓名模糊查询 -->
+    <select id="findByReceiverName" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM user_addresses
+        WHERE user_id = #{userId} AND is_deleted = false
+        AND receiver_name LIKE CONCAT('%', #{receiverName}, '%')
+        ORDER BY updated_time DESC
+    </select>
+
+    <!-- 根据收货人手机号查询 -->
+    <select id="findByReceiverPhone" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM user_addresses
+        WHERE user_id = #{userId} AND is_deleted = false
+        AND receiver_phone = #{receiverPhone}
+        ORDER BY updated_time DESC
+    </select>
+
+    <!-- 获取用户最近使用的地址 -->
+    <select id="findRecentUsedByUserId" parameterType="long" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM user_addresses
+        WHERE user_id = #{userId} AND is_deleted = false
+        ORDER BY updated_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 检查用户是否有默认地址 -->
+    <select id="hasDefaultAddress" parameterType="long" resultType="boolean">
+        SELECT COUNT(1) > 0
+        FROM user_addresses
+        WHERE user_id = #{userId} AND is_default = true AND is_deleted = false
+    </select>
+
+    <!-- 获取用户第一个地址（用于设置默认地址） -->
+    <select id="findFirstByUserId" parameterType="long" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM user_addresses
+        WHERE user_id = #{userId} AND is_deleted = false
+        ORDER BY created_time ASC
+        LIMIT 1
+    </select>
+
+    <!-- 批量删除用户地址 -->
+    <update id="batchDeleteByIds">
+        UPDATE user_addresses
+        SET is_deleted = true, updated_time = NOW()
+        WHERE id IN
+        <foreach collection="addressIds" item="addressId" open="(" separator="," close=")">
+            #{addressId}
+        </foreach>
+        AND user_id = #{userId}
+    </update>
+
+    <!-- 根据详细地址模糊查询 -->
+    <select id="findByDetailAddress" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM user_addresses
+        WHERE user_id = #{userId} AND is_deleted = false
+        AND detail_address LIKE CONCAT('%', #{detailAddress}, '%')
+        ORDER BY updated_time DESC
+    </select>
+
+    <!-- 统计各省份地址数量 -->
+    <select id="countByProvince" resultType="map">
+        SELECT province, COUNT(1) as count
+        FROM user_addresses
+        WHERE is_deleted = false
+        GROUP BY province
+        ORDER BY count DESC
+    </select>
+
+    <!-- 统计各城市地址数量 -->
+    <select id="countByCity" resultType="map">
+        SELECT city, COUNT(1) as count
+        FROM user_addresses
+        WHERE is_deleted = false
+        <if test="province != null and province != ''">
+            AND province = #{province}
+        </if>
+        GROUP BY city
+        ORDER BY count DESC
+    </select>
+
+    <!-- 获取地址使用频率统计 -->
+    <select id="getAddressUsageStats" parameterType="long" resultType="map">
+        SELECT 
+            ua.id,
+            ua.receiver_name,
+            ua.province,
+            ua.city,
+            ua.district,
+            ua.detail_address,
+            COUNT(o.id) as usage_count
+        FROM user_addresses ua
+        LEFT JOIN orders o ON ua.id = o.address_id AND o.is_deleted = false
+        WHERE ua.user_id = #{userId} AND ua.is_deleted = false
+        GROUP BY ua.id
+        ORDER BY usage_count DESC, ua.updated_time DESC
+    </select>
+
+    <!-- 检查地址格式是否重复 -->
+    <select id="checkDuplicateAddress" resultType="boolean">
+        SELECT COUNT(1) > 0
+        FROM user_addresses
+        WHERE user_id = #{userId} AND is_deleted = false
+        AND province = #{province}
+        AND city = #{city}
+        AND district = #{district}
+        AND detail_address = #{detailAddress}
+        AND receiver_phone = #{receiverPhone}
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+
+    <!-- 更新地址使用时间（用于记录地址使用频率） -->
+    <update id="updateUsageTime">
+        UPDATE user_addresses
+        SET updated_time = NOW()
+        WHERE id = #{addressId} AND user_id = #{userId} AND is_deleted = false
+    </update>
+
+</mapper>

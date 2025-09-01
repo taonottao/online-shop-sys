@@ -1,0 +1,219 @@
+server:
+  port: 8083
+  servlet:
+    context-path: /payment
+
+spring:
+  application:
+    name: ecommerce-payment
+  profiles:
+    active: dev
+  
+  # 数据库配置
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/ecommerce_payment?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: 123456
+    type: com.zaxxer.hikari.HikariDataSource
+    hikari:
+      minimum-idle: 5
+      maximum-pool-size: 20
+      auto-commit: true
+      idle-timeout: 30000
+      pool-name: HikariCP
+      max-lifetime: 1800000
+      connection-timeout: 30000
+      connection-test-query: SELECT 1
+  
+  # Redis配置
+  redis:
+    host: localhost
+    port: 6379
+    password: 
+    database: 2
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 8
+        max-wait: -1ms
+        max-idle: 8
+        min-idle: 0
+  
+  # Jackson配置
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+      fail-on-empty-beans: false
+    deserialization:
+      fail-on-unknown-properties: false
+  
+  # Cloud配置
+  cloud:
+    nacos:
+      discovery:
+        server-addr: localhost:8848
+        namespace: ecommerce
+        group: DEFAULT_GROUP
+      config:
+        server-addr: localhost:8848
+        namespace: ecommerce
+        group: DEFAULT_GROUP
+        file-extension: yml
+        shared-configs:
+          - data-id: common-config.yml
+            group: DEFAULT_GROUP
+            refresh: true
+
+# MyBatis Plus配置
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    cache-enabled: false
+    call-setters-on-nulls: true
+    jdbc-type-for-null: 'null'
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: ASSIGN_ID
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+      update-strategy: not_null
+      insert-strategy: not_null
+      select-strategy: not_empty
+  mapper-locations: classpath*:mapper/*.xml
+  type-aliases-package: com.ecommerce.common.entity
+
+# 日志配置
+logging:
+  level:
+    com.ecommerce.payment: debug
+    com.ecommerce.payment.mapper: debug
+    org.springframework.web: info
+    org.springframework.security: debug
+    root: info
+  pattern:
+    console: '%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n'
+    file: '%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n'
+  file:
+    name: logs/ecommerce-payment.log
+    max-size: 100MB
+    max-history: 30
+
+# 支付配置
+payment:
+  # 支付宝配置
+  alipay:
+    app-id: 2021000000000000  # 替换为实际的应用ID
+    private-key: MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC...  # 替换为实际的私钥
+    public-key: MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA...  # 替换为实际的公钥
+    alipay-public-key: MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA...  # 替换为支付宝公钥
+    gateway-url: https://openapi.alipaydev.com/gateway.do  # 沙箱环境
+    format: json
+    charset: UTF-8
+    sign-type: RSA2
+    notify-url: http://localhost:8083/payment/callback/alipay/notify
+    return-url: http://localhost:8083/payment/callback/alipay/return
+  
+  # 微信支付配置
+  wechat:
+    app-id: wx1234567890abcdef  # 替换为实际的应用ID
+    mch-id: 1234567890  # 替换为实际的商户号
+    api-key: 32characterslongstringforwechatpay  # 替换为实际的API密钥
+    cert-path: classpath:cert/apiclient_cert.p12  # 证书路径
+    notify-url: http://localhost:8083/payment/callback/wechat/notify
+    gateway-url: https://api.mch.weixin.qq.com  # 正式环境
+  
+  # 通用配置
+  timeout:
+    payment: 30  # 支付超时时间（分钟）
+    refund: 1440  # 退款超时时间（分钟，24小时）
+  retry:
+    max-attempts: 3  # 最大重试次数
+    delay: 5000  # 重试延迟（毫秒）
+  
+  # 缓存配置
+  cache:
+    payment-expire: 1800  # 支付信息缓存过期时间（秒）
+    lock-expire: 300  # 分布式锁过期时间（秒）
+
+# Feign配置
+feign:
+  hystrix:
+    enabled: true
+  compression:
+    request:
+      enabled: true
+      mime-types: text/xml,application/xml,application/json
+      min-request-size: 2048
+    response:
+      enabled: true
+  client:
+    config:
+      default:
+        connect-timeout: 5000
+        read-timeout: 10000
+        logger-level: basic
+
+# Hystrix配置
+hystrix:
+  command:
+    default:
+      execution:
+        isolation:
+          thread:
+            timeout-in-milliseconds: 10000
+      circuit-breaker:
+        enabled: true
+        request-volume-threshold: 20
+        failure-ratio-threshold: 50
+        sleep-window-in-milliseconds: 5000
+
+# 管理端点配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+# Swagger配置
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  info:
+    title: 电商支付服务API
+    description: 提供支付订单创建、状态查询、回调处理、退款等功能
+    version: 1.0.0
+    contact:
+      name: 开发团队
+      email: dev@ecommerce.com
+  group-configs:
+    - group: payment
+      display-name: 支付管理
+      paths-to-match:
+        - /api/payment/**
+    - group: refund
+      display-name: 退款管理
+      paths-to-match:
+        - /api/refund/**
+    - group: callback
+      display-name: 回调处理
+      paths-to-match:
+        - /callback/**

@@ -1,0 +1,278 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ecommerce.payment.mapper.PaymentMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.ecommerce.common.entity.Payment">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="payment_no" property="paymentNo" jdbcType="VARCHAR"/>
+        <result column="order_no" property="orderNo" jdbcType="VARCHAR"/>
+        <result column="third_party_trade_no" property="thirdPartyTradeNo" jdbcType="VARCHAR"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="amount" property="amount" jdbcType="DECIMAL"/>
+        <result column="payment_method" property="paymentMethod" jdbcType="VARCHAR"/>
+        <result column="status" property="status" jdbcType="VARCHAR"/>
+        <result column="subject" property="subject" jdbcType="VARCHAR"/>
+        <result column="body" property="body" jdbcType="VARCHAR"/>
+        <result column="payment_scene" property="paymentScene" jdbcType="VARCHAR"/>
+        <result column="client_ip" property="clientIp" jdbcType="VARCHAR"/>
+        <result column="extend_params" property="extendParams" jdbcType="VARCHAR"/>
+        <result column="expire_time" property="expireTime" jdbcType="TIMESTAMP"/>
+        <result column="paid_time" property="paidTime" jdbcType="TIMESTAMP"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 基础列 -->
+    <sql id="Base_Column_List">
+        id, payment_no, order_no, third_party_trade_no, user_id, amount, payment_method,
+        status, subject, body, payment_scene, client_ip, extend_params, expire_time,
+        paid_time, create_time, update_time
+    </sql>
+
+    <!-- 根据订单号查询支付记录 -->
+    <select id="selectByOrderNo" parameterType="java.lang.String" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM payment
+        WHERE order_no = #{orderNo,jdbcType=VARCHAR}
+        AND deleted = 0
+        ORDER BY create_time DESC
+        LIMIT 1
+    </select>
+
+    <!-- 根据第三方交易号查询支付记录 -->
+    <select id="selectByThirdPartyTradeNo" parameterType="java.lang.String" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM payment
+        WHERE third_party_trade_no = #{thirdPartyTradeNo,jdbcType=VARCHAR}
+        AND deleted = 0
+        ORDER BY create_time DESC
+        LIMIT 1
+    </select>
+
+    <!-- 根据用户ID查询支付记录 -->
+    <select id="selectByUserId" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM payment
+        WHERE user_id = #{userId,jdbcType=BIGINT}
+        AND deleted = 0
+        <if test="status != null and status != ''">
+            AND status = #{status,jdbcType=VARCHAR}
+        </if>
+        <if test="paymentMethod != null and paymentMethod != ''">
+            AND payment_method = #{paymentMethod,jdbcType=VARCHAR}
+        </if>
+        <if test="startTime != null">
+            AND create_time >= #{startTime,jdbcType=TIMESTAMP}
+        </if>
+        <if test="endTime != null">
+            AND create_time <= #{endTime,jdbcType=TIMESTAMP}
+        </if>
+        ORDER BY create_time DESC
+        LIMIT #{offset,jdbcType=INTEGER}, #{limit,jdbcType=INTEGER}
+    </select>
+
+    <!-- 统计用户支付记录数量 -->
+    <select id="countByUserId" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM payment
+        WHERE user_id = #{userId,jdbcType=BIGINT}
+        AND deleted = 0
+        <if test="status != null and status != ''">
+            AND status = #{status,jdbcType=VARCHAR}
+        </if>
+        <if test="paymentMethod != null and paymentMethod != ''">
+            AND payment_method = #{paymentMethod,jdbcType=VARCHAR}
+        </if>
+        <if test="startTime != null">
+            AND create_time >= #{startTime,jdbcType=TIMESTAMP}
+        </if>
+        <if test="endTime != null">
+            AND create_time <= #{endTime,jdbcType=TIMESTAMP}
+        </if>
+    </select>
+
+    <!-- 更新支付状态 -->
+    <update id="updatePaymentStatus">
+        UPDATE payment
+        SET status = #{status,jdbcType=VARCHAR},
+        <if test="thirdPartyTradeNo != null">
+            third_party_trade_no = #{thirdPartyTradeNo,jdbcType=VARCHAR},
+        </if>
+        <if test="paidTime != null">
+            paid_time = #{paidTime,jdbcType=TIMESTAMP},
+        </if>
+        update_time = #{updateTime,jdbcType=TIMESTAMP}
+        WHERE id = #{id,jdbcType=BIGINT}
+    </update>
+
+    <!-- 统计用户支付金额 -->
+    <select id="sumAmountByUserId" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(amount), 0)
+        FROM payment
+        WHERE user_id = #{userId,jdbcType=BIGINT}
+        AND status = #{status,jdbcType=VARCHAR}
+        AND deleted = 0
+        <if test="startTime != null">
+            AND create_time >= #{startTime,jdbcType=TIMESTAMP}
+        </if>
+        <if test="endTime != null">
+            AND create_time <= #{endTime,jdbcType=TIMESTAMP}
+        </if>
+    </select>
+
+    <!-- 统计支付方式使用次数 -->
+    <select id="countByPaymentMethod" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM payment
+        WHERE user_id = #{userId,jdbcType=BIGINT}
+        AND payment_method = #{paymentMethod,jdbcType=VARCHAR}
+        AND status = 'SUCCESS'
+        AND deleted = 0
+        <if test="startTime != null">
+            AND create_time >= #{startTime,jdbcType=TIMESTAMP}
+        </if>
+        <if test="endTime != null">
+            AND create_time <= #{endTime,jdbcType=TIMESTAMP}
+        </if>
+    </select>
+
+    <!-- 查询过期的支付记录 -->
+    <select id="selectExpiredPayments" parameterType="java.time.LocalDateTime" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM payment
+        WHERE status IN ('PENDING', 'PAYING')
+        AND create_time <= #{expireTime,jdbcType=TIMESTAMP}
+        AND deleted = 0
+        ORDER BY create_time ASC
+        LIMIT 100
+    </select>
+
+    <!-- 批量更新过期支付记录状态 -->
+    <update id="batchUpdateExpiredStatus">
+        UPDATE payment
+        SET status = #{newStatus,jdbcType=VARCHAR},
+        update_time = #{updateTime,jdbcType=TIMESTAMP}
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id,jdbcType=BIGINT}
+        </foreach>
+    </update>
+
+    <!-- 支付统计查询 -->
+    <select id="selectPaymentStatistics" resultType="java.util.Map">
+        SELECT
+        COUNT(*) as total_count,
+        COALESCE(SUM(amount), 0) as total_amount,
+        COUNT(CASE WHEN status = 'SUCCESS' THEN 1 END) as success_count,
+        COALESCE(SUM(CASE WHEN status = 'SUCCESS' THEN amount ELSE 0 END), 0) as success_amount,
+        COUNT(CASE WHEN status = 'FAILED' THEN 1 END) as failed_count,
+        COALESCE(SUM(CASE WHEN status = 'FAILED' THEN amount ELSE 0 END), 0) as failed_amount,
+        COALESCE(AVG(CASE WHEN status = 'SUCCESS' THEN amount END), 0) as avg_amount
+        FROM payment
+        WHERE deleted = 0
+        <if test="userId != null">
+            AND user_id = #{userId,jdbcType=BIGINT}
+        </if>
+        <if test="startTime != null">
+            AND create_time >= #{startTime,jdbcType=TIMESTAMP}
+        </if>
+        <if test="endTime != null">
+            AND create_time <= #{endTime,jdbcType=TIMESTAMP}
+        </if>
+    </select>
+
+    <!-- 支付方式统计 -->
+    <select id="selectPaymentMethodStatistics" resultType="java.util.Map">
+        SELECT
+        payment_method,
+        COUNT(*) as count,
+        COALESCE(SUM(amount), 0) as amount
+        FROM payment
+        WHERE status = 'SUCCESS'
+        AND deleted = 0
+        <if test="userId != null">
+            AND user_id = #{userId,jdbcType=BIGINT}
+        </if>
+        <if test="startTime != null">
+            AND create_time >= #{startTime,jdbcType=TIMESTAMP}
+        </if>
+        <if test="endTime != null">
+            AND create_time <= #{endTime,jdbcType=TIMESTAMP}
+        </if>
+        GROUP BY payment_method
+        ORDER BY amount DESC
+    </select>
+
+    <!-- 每日支付统计 -->
+    <select id="selectDailyPaymentStatistics" resultType="java.util.Map">
+        SELECT
+        DATE(create_time) as date,
+        COUNT(*) as count,
+        COALESCE(SUM(amount), 0) as amount,
+        COUNT(CASE WHEN status = 'SUCCESS' THEN 1 END) as success_count,
+        COALESCE(SUM(CASE WHEN status = 'SUCCESS' THEN amount ELSE 0 END), 0) as success_amount
+        FROM payment
+        WHERE deleted = 0
+        <if test="userId != null">
+            AND user_id = #{userId,jdbcType=BIGINT}
+        </if>
+        <if test="startTime != null">
+            AND create_time >= #{startTime,jdbcType=TIMESTAMP}
+        </if>
+        <if test="endTime != null">
+            AND create_time <= #{endTime,jdbcType=TIMESTAMP}
+        </if>
+        GROUP BY DATE(create_time)
+        ORDER BY date DESC
+    </select>
+
+    <!-- 每小时支付统计 -->
+    <select id="selectHourlyPaymentStatistics" resultType="java.util.Map">
+        SELECT
+        HOUR(create_time) as hour,
+        COUNT(*) as count,
+        COALESCE(SUM(amount), 0) as amount
+        FROM payment
+        WHERE status = 'SUCCESS'
+        AND deleted = 0
+        <if test="userId != null">
+            AND user_id = #{userId,jdbcType=BIGINT}
+        </if>
+        <if test="startTime != null">
+            AND create_time >= #{startTime,jdbcType=TIMESTAMP}
+        </if>
+        <if test="endTime != null">
+            AND create_time <= #{endTime,jdbcType=TIMESTAMP}
+        </if>
+        GROUP BY HOUR(create_time)
+        ORDER BY hour ASC
+    </select>
+
+    <!-- 查询重复支付 -->
+    <select id="selectDuplicatePayments" parameterType="java.lang.String" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM payment
+        WHERE order_no = #{orderNo,jdbcType=VARCHAR}
+        AND status IN ('SUCCESS', 'PAYING')
+        AND deleted = 0
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 查询用户最近的支付记录 -->
+    <select id="selectRecentPaymentsByUserId" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM payment
+        WHERE user_id = #{userId,jdbcType=BIGINT}
+        AND deleted = 0
+        ORDER BY create_time DESC
+        LIMIT #{limit,jdbcType=INTEGER}
+    </select>
+
+</mapper>

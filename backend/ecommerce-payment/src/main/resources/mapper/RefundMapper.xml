@@ -1,0 +1,302 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ecommerce.payment.mapper.RefundMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.ecommerce.common.entity.Refund">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="refund_no" property="refundNo" jdbcType="VARCHAR"/>
+        <result column="payment_id" property="paymentId" jdbcType="BIGINT"/>
+        <result column="payment_no" property="paymentNo" jdbcType="VARCHAR"/>
+        <result column="order_no" property="orderNo" jdbcType="VARCHAR"/>
+        <result column="third_party_refund_no" property="thirdPartyRefundNo" jdbcType="VARCHAR"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="refund_amount" property="refundAmount" jdbcType="DECIMAL"/>
+        <result column="payment_method" property="paymentMethod" jdbcType="VARCHAR"/>
+        <result column="status" property="status" jdbcType="VARCHAR"/>
+        <result column="refund_reason" property="refundReason" jdbcType="VARCHAR"/>
+        <result column="description" property="description" jdbcType="VARCHAR"/>
+        <result column="failure_reason" property="failureReason" jdbcType="VARCHAR"/>
+        <result column="extend_params" property="extendParams" jdbcType="VARCHAR"/>
+        <result column="refund_time" property="refundTime" jdbcType="TIMESTAMP"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 基础列 -->
+    <sql id="Base_Column_List">
+        id, refund_no, payment_id, payment_no, order_no, third_party_refund_no, user_id,
+        refund_amount, payment_method, status, refund_reason, description, failure_reason,
+        extend_params, refund_time, create_time, update_time
+    </sql>
+
+    <!-- 根据支付ID查询退款记录 -->
+    <select id="selectByPaymentId" parameterType="java.lang.Long" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM refund
+        WHERE payment_id = #{paymentId,jdbcType=BIGINT}
+        AND deleted = 0
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 根据订单号查询退款记录 -->
+    <select id="selectByOrderNo" parameterType="java.lang.String" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM refund
+        WHERE order_no = #{orderNo,jdbcType=VARCHAR}
+        AND deleted = 0
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 根据第三方退款号查询退款记录 -->
+    <select id="selectByThirdPartyRefundNo" parameterType="java.lang.String" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM refund
+        WHERE third_party_refund_no = #{thirdPartyRefundNo,jdbcType=VARCHAR}
+        AND deleted = 0
+        ORDER BY create_time DESC
+        LIMIT 1
+    </select>
+
+    <!-- 根据用户ID查询退款记录 -->
+    <select id="selectByUserId" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM refund
+        WHERE user_id = #{userId,jdbcType=BIGINT}
+        AND deleted = 0
+        <if test="status != null and status != ''">
+            AND status = #{status,jdbcType=VARCHAR}
+        </if>
+        <if test="paymentMethod != null and paymentMethod != ''">
+            AND payment_method = #{paymentMethod,jdbcType=VARCHAR}
+        </if>
+        <if test="startTime != null">
+            AND create_time >= #{startTime,jdbcType=TIMESTAMP}
+        </if>
+        <if test="endTime != null">
+            AND create_time <= #{endTime,jdbcType=TIMESTAMP}
+        </if>
+        ORDER BY create_time DESC
+        LIMIT #{offset,jdbcType=INTEGER}, #{limit,jdbcType=INTEGER}
+    </select>
+
+    <!-- 统计用户退款记录数量 -->
+    <select id="countByUserId" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM refund
+        WHERE user_id = #{userId,jdbcType=BIGINT}
+        AND deleted = 0
+        <if test="status != null and status != ''">
+            AND status = #{status,jdbcType=VARCHAR}
+        </if>
+        <if test="paymentMethod != null and paymentMethod != ''">
+            AND payment_method = #{paymentMethod,jdbcType=VARCHAR}
+        </if>
+        <if test="startTime != null">
+            AND create_time >= #{startTime,jdbcType=TIMESTAMP}
+        </if>
+        <if test="endTime != null">
+            AND create_time <= #{endTime,jdbcType=TIMESTAMP}
+        </if>
+    </select>
+
+    <!-- 更新退款状态 -->
+    <update id="updateRefundStatus">
+        UPDATE refund
+        SET status = #{status,jdbcType=VARCHAR},
+        <if test="thirdPartyRefundNo != null">
+            third_party_refund_no = #{thirdPartyRefundNo,jdbcType=VARCHAR},
+        </if>
+        <if test="refundTime != null">
+            refund_time = #{refundTime,jdbcType=TIMESTAMP},
+        </if>
+        <if test="failureReason != null">
+            failure_reason = #{failureReason,jdbcType=VARCHAR},
+        </if>
+        update_time = #{updateTime,jdbcType=TIMESTAMP}
+        WHERE id = #{id,jdbcType=BIGINT}
+    </update>
+
+    <!-- 统计支付记录的退款总金额 -->
+    <select id="sumRefundAmountByPaymentId" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(refund_amount), 0)
+        FROM refund
+        WHERE payment_id = #{paymentId,jdbcType=BIGINT}
+        AND status = 'SUCCESS'
+        AND deleted = 0
+    </select>
+
+    <!-- 统计用户退款金额 -->
+    <select id="sumRefundAmountByUserId" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(refund_amount), 0)
+        FROM refund
+        WHERE user_id = #{userId,jdbcType=BIGINT}
+        AND status = #{status,jdbcType=VARCHAR}
+        AND deleted = 0
+        <if test="startTime != null">
+            AND create_time >= #{startTime,jdbcType=TIMESTAMP}
+        </if>
+        <if test="endTime != null">
+            AND create_time <= #{endTime,jdbcType=TIMESTAMP}
+        </if>
+    </select>
+
+    <!-- 查询待处理的退款记录 -->
+    <select id="selectPendingRefunds" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM refund
+        WHERE status IN ('PENDING', 'PROCESSING')
+        AND deleted = 0
+        ORDER BY create_time ASC
+        LIMIT #{limit,jdbcType=INTEGER}
+    </select>
+
+    <!-- 统计退款成功率 -->
+    <select id="calculateRefundSuccessRate" resultType="java.util.Map">
+        SELECT
+        COUNT(*) as total_count,
+        COUNT(CASE WHEN status = 'SUCCESS' THEN 1 END) as success_count,
+        COUNT(CASE WHEN status = 'FAILED' THEN 1 END) as failed_count,
+        COALESCE(SUM(refund_amount), 0) as total_amount,
+        COALESCE(SUM(CASE WHEN status = 'SUCCESS' THEN refund_amount ELSE 0 END), 0) as success_amount
+        FROM refund
+        WHERE deleted = 0
+        <if test="userId != null">
+            AND user_id = #{userId,jdbcType=BIGINT}
+        </if>
+        <if test="startTime != null">
+            AND create_time >= #{startTime,jdbcType=TIMESTAMP}
+        </if>
+        <if test="endTime != null">
+            AND create_time <= #{endTime,jdbcType=TIMESTAMP}
+        </if>
+    </select>
+
+    <!-- 查询过期的退款记录 -->
+    <select id="selectExpiredRefunds" parameterType="java.time.LocalDateTime" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM refund
+        WHERE status IN ('PENDING', 'PROCESSING')
+        AND create_time <= #{expireTime,jdbcType=TIMESTAMP}
+        AND deleted = 0
+        ORDER BY create_time ASC
+        LIMIT 100
+    </select>
+
+    <!-- 批量更新过期退款记录状态 -->
+    <update id="batchUpdateExpiredStatus">
+        UPDATE refund
+        SET status = #{newStatus,jdbcType=VARCHAR},
+        failure_reason = #{failureReason,jdbcType=VARCHAR},
+        update_time = #{updateTime,jdbcType=TIMESTAMP}
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id,jdbcType=BIGINT}
+        </foreach>
+    </update>
+
+    <!-- 退款统计查询 -->
+    <select id="selectRefundStatistics" resultType="java.util.Map">
+        SELECT
+        COUNT(*) as total_count,
+        COALESCE(SUM(refund_amount), 0) as total_amount,
+        COUNT(CASE WHEN status = 'SUCCESS' THEN 1 END) as success_count,
+        COALESCE(SUM(CASE WHEN status = 'SUCCESS' THEN refund_amount ELSE 0 END), 0) as success_amount,
+        COUNT(CASE WHEN status = 'FAILED' THEN 1 END) as failed_count,
+        COALESCE(SUM(CASE WHEN status = 'FAILED' THEN refund_amount ELSE 0 END), 0) as failed_amount,
+        COALESCE(AVG(CASE WHEN status = 'SUCCESS' THEN refund_amount END), 0) as avg_amount
+        FROM refund
+        WHERE deleted = 0
+        <if test="userId != null">
+            AND user_id = #{userId,jdbcType=BIGINT}
+        </if>
+        <if test="startTime != null">
+            AND create_time >= #{startTime,jdbcType=TIMESTAMP}
+        </if>
+        <if test="endTime != null">
+            AND create_time <= #{endTime,jdbcType=TIMESTAMP}
+        </if>
+    </select>
+
+    <!-- 每日退款统计 -->
+    <select id="selectDailyRefundStatistics" resultType="java.util.Map">
+        SELECT
+        DATE(create_time) as date,
+        COUNT(*) as count,
+        COALESCE(SUM(refund_amount), 0) as amount,
+        COUNT(CASE WHEN status = 'SUCCESS' THEN 1 END) as success_count,
+        COALESCE(SUM(CASE WHEN status = 'SUCCESS' THEN refund_amount ELSE 0 END), 0) as success_amount
+        FROM refund
+        WHERE deleted = 0
+        <if test="userId != null">
+            AND user_id = #{userId,jdbcType=BIGINT}
+        </if>
+        <if test="startTime != null">
+            AND create_time >= #{startTime,jdbcType=TIMESTAMP}
+        </if>
+        <if test="endTime != null">
+            AND create_time <= #{endTime,jdbcType=TIMESTAMP}
+        </if>
+        GROUP BY DATE(create_time)
+        ORDER BY date DESC
+    </select>
+
+    <!-- 查询支付记录的所有退款 -->
+    <select id="selectAllRefundsByPaymentId" parameterType="java.lang.Long" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM refund
+        WHERE payment_id = #{paymentId,jdbcType=BIGINT}
+        AND deleted = 0
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 查询用户最近的退款记录 -->
+    <select id="selectRecentRefundsByUserId" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM refund
+        WHERE user_id = #{userId,jdbcType=BIGINT}
+        AND deleted = 0
+        ORDER BY create_time DESC
+        LIMIT #{limit,jdbcType=INTEGER}
+    </select>
+
+    <!-- 检查是否存在处理中的退款 -->
+    <select id="existsProcessingRefund" resultType="java.lang.Boolean">
+        SELECT COUNT(*) > 0
+        FROM refund
+        WHERE payment_id = #{paymentId,jdbcType=BIGINT}
+        AND status IN ('PENDING', 'PROCESSING')
+        AND deleted = 0
+    </select>
+
+    <!-- 查询退款原因统计 -->
+    <select id="selectRefundReasonStatistics" resultType="java.util.Map">
+        SELECT
+        refund_reason,
+        COUNT(*) as count,
+        COALESCE(SUM(refund_amount), 0) as amount
+        FROM refund
+        WHERE status = 'SUCCESS'
+        AND deleted = 0
+        <if test="userId != null">
+            AND user_id = #{userId,jdbcType=BIGINT}
+        </if>
+        <if test="startTime != null">
+            AND create_time >= #{startTime,jdbcType=TIMESTAMP}
+        </if>
+        <if test="endTime != null">
+            AND create_time <= #{endTime,jdbcType=TIMESTAMP}
+        </if>
+        GROUP BY refund_reason
+        ORDER BY count DESC
+    </select>
+
+</mapper>

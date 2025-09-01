@@ -1,0 +1,172 @@
+# 服务端口配置
+server:
+  port: 8086
+
+# Spring配置
+spring:
+  application:
+    name: ecommerce-review
+  profiles:
+    active: dev
+  
+  # Nacos服务发现配置
+  cloud:
+    nacos:
+      discovery:
+        server-addr: localhost:8848
+        namespace: dev
+        group: DEFAULT_GROUP
+      config:
+        server-addr: localhost:8848
+        namespace: dev
+        group: DEFAULT_GROUP
+        file-extension: yml
+        shared-configs:
+          - data-id: common-config.yml
+            group: DEFAULT_GROUP
+            refresh: true
+    
+    # RocketMQ配置
+    rocketmq:
+      name-server: localhost:9876
+      producer:
+        group: review-producer-group
+        send-message-timeout: 3000
+        retry-times-when-send-failed: 3
+      consumer:
+        group: review-consumer-group
+        consume-timeout: 15000
+  
+  # 数据库配置
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: jdbc:postgresql://localhost:5432/ecommerce_review
+    username: postgres
+    password: 123456
+    hikari:
+      minimum-idle: 5
+      maximum-pool-size: 20
+      idle-timeout: 300000
+      connection-timeout: 20000
+      max-lifetime: 1200000
+  
+  # Redis配置
+  redis:
+    host: localhost
+    port: 6379
+    password: 
+    database: 5
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 8
+        max-idle: 8
+        min-idle: 0
+        max-wait: -1ms
+  
+  # Elasticsearch配置
+  elasticsearch:
+    uris: http://localhost:9200
+    username: 
+    password: 
+    connection-timeout: 5s
+    socket-timeout: 30s
+  
+  # 文件上传配置
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 50MB
+      enabled: true
+
+# MyBatis Plus配置
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  mapper-locations: classpath*:mapper/*.xml
+
+# Feign配置
+feign:
+  hystrix:
+    enabled: true
+  compression:
+    request:
+      enabled: true
+    response:
+      enabled: true
+  client:
+    config:
+      default:
+        connect-timeout: 5000
+        read-timeout: 10000
+
+# 文件存储配置
+file:
+  upload:
+    path: /data/ecommerce/review/uploads
+    max-size: 10485760  # 10MB
+    allowed-types: jpg,jpeg,png,gif,bmp
+
+# 评价配置
+review:
+  # 敏感词过滤
+  sensitive:
+    enabled: true
+    replace-char: "*"
+  
+  # 评价图片
+  image:
+    max-count: 9
+    thumbnail:
+      width: 200
+      height: 200
+      quality: 0.8
+  
+  # 评价限制
+  limit:
+    max-length: 1000
+    min-length: 10
+    daily-limit: 50
+
+# 监控配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+# 日志配置
+logging:
+  level:
+    com.ecommerce.review: debug
+    org.springframework.cloud: debug
+    com.alibaba.nacos: info
+    org.springframework.data.elasticsearch: debug
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{50} - %msg%n"
+
+# OpenAPI文档配置
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  info:
+    title: 电商系统评价服务API
+    description: 提供商品评价、评分、评论管理等功能的REST API
+    version: 1.0.0
+    contact:
+      name: 开发团队
+      email: dev@ecommerce.com

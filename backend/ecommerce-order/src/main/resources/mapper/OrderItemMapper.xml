@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ecommerce.order.mapper.OrderItemMapper">
+    
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.ecommerce.common.entity.OrderItem">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="order_id" property="orderId" jdbcType="BIGINT"/>
+        <result column="product_id" property="productId" jdbcType="BIGINT"/>
+        <result column="product_name" property="productName" jdbcType="VARCHAR"/>
+        <result column="product_image" property="productImage" jdbcType="VARCHAR"/>
+        <result column="product_price" property="productPrice" jdbcType="DECIMAL"/>
+        <result column="quantity" property="quantity" jdbcType="INTEGER"/>
+        <result column="total_price" property="totalPrice" jdbcType="DECIMAL"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+        <result column="deleted" property="deleted" jdbcType="INTEGER"/>
+    </resultMap>
+    
+    <!-- 根据订单ID查询订单项列表 -->
+    <select id="selectByOrderId" resultMap="BaseResultMap">
+        SELECT * FROM order_items
+        WHERE order_id = #{orderId}
+        AND deleted = 0
+        ORDER BY create_time ASC
+    </select>
+    
+    <!-- 根据商品ID查询订单项列表 -->
+    <select id="selectByProductId" resultMap="BaseResultMap">
+        SELECT * FROM order_items
+        WHERE product_id = #{productId}
+        AND deleted = 0
+        ORDER BY create_time DESC
+    </select>
+    
+    <!-- 根据用户ID查询订单项列表 -->
+    <select id="selectByUserId" resultMap="BaseResultMap">
+        SELECT oi.*
+        FROM order_items oi
+        INNER JOIN orders o ON oi.order_id = o.id
+        WHERE o.user_id = #{userId}
+        AND oi.deleted = 0
+        AND o.deleted = 0
+        ORDER BY oi.create_time DESC
+    </select>
+    
+    <!-- 批量插入订单项 -->
+    <insert id="batchInsert">
+        INSERT INTO order_items (order_id, product_id, product_name, product_image, product_price, quantity, total_price, create_time, update_time)
+        VALUES
+        <foreach collection="orderItems" item="item" separator=",">
+            (#{item.orderId}, #{item.productId}, #{item.productName}, #{item.productImage}, #{item.productPrice}, #{item.quantity}, #{item.totalPrice}, NOW(), NOW())
+        </foreach>
+    </insert>
+    
+    <!-- 根据订单ID删除订单项 -->
+    <delete id="deleteByOrderId">
+        UPDATE order_items
+        SET deleted = 1, update_time = NOW()
+        WHERE order_id = #{orderId}
+        AND deleted = 0
+    </delete>
+    
+    <!-- 批量删除订单项 -->
+    <delete id="batchDeleteByIds">
+        UPDATE order_items
+        SET deleted = 1, update_time = NOW()
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        AND deleted = 0
+    </delete>
+    
+    <!-- 统计订单项数量 -->
+    <select id="countOrderItems" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM order_items oi
+        <if test="userId != null">
+            INNER JOIN orders o ON oi.order_id = o.id
+        </if>
+        WHERE 1=1
+        <if test="orderId != null">
+            AND oi.order_id = #{orderId}
+        </if>
+        <if test="productId != null">
+            AND oi.product_id = #{productId}
+        </if>
+        <if test="userId != null">
+            AND o.user_id = #{userId}
+            AND o.deleted = 0
+        </if>
+        AND oi.deleted = 0
+    </select>
+    
+    <!-- 统计商品销量 -->
+    <select id="sumProductSales" resultType="java.lang.Long">
+        SELECT COALESCE(SUM(oi.quantity), 0)
+        FROM order_items oi
+        INNER JOIN orders o ON oi.order_id = o.id
+        WHERE oi.product_id = #{productId}
+        AND o.status IN ('PAID', 'SHIPPED', 'DELIVERED', 'COMPLETED')
+        <if test="startTime != null">
+            AND oi.create_time &gt;= #{startTime}
+        </if>
+        <if test="endTime != null">
+            AND oi.create_time &lt;= #{endTime}
+        </if>
+        AND oi.deleted = 0
+        AND o.deleted = 0
+    </select>
+    
+    <!-- 统计商品销售金额 -->
+    <select id="sumProductSalesAmount" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(oi.total_price), 0)
+        FROM order_items oi
+        INNER JOIN orders o ON oi.order_id = o.id
+        WHERE oi.product_id = #{productId}
+        AND o.status IN ('PAID', 'SHIPPED', 'DELIVERED', 'COMPLETED')
+        <if test="startTime != null">
+            AND oi.create_time &gt;= #{startTime}
+        </if>
+        <if test="endTime != null">
+            AND oi.create_time &lt;= #{endTime}
+        </if>
+        AND oi.deleted = 0
+        AND o.deleted = 0
+    </select>
+    
+    <!-- 获取热销商品列表 -->
+    <select id="selectHotProducts" resultType="java.util.Map">
+        SELECT oi.product_id as productId,
+               SUM(oi.quantity) as totalSales,
+               SUM(oi.total_price) as totalAmount
+        FROM order_items oi
+        INNER JOIN orders o ON oi.order_id = o.id
+        WHERE o.status IN ('PAID', 'SHIPPED', 'DELIVERED', 'COMPLETED')
+        AND oi.create_time &gt;= #{startTime}
+        AND oi.create_time &lt;= #{endTime}
+        AND oi.deleted = 0
+        AND o.deleted = 0
+        GROUP BY oi.product_id
+        ORDER BY totalSales DESC
+        LIMIT #{limit}
+    </select>
+    
+    <!-- 获取用户购买过的商品列表 -->
+    <select id="selectUserPurchasedProducts" resultType="java.lang.Long">
+        SELECT DISTINCT oi.product_id
+        FROM order_items oi
+        INNER JOIN orders o ON oi.order_id = o.id
+        WHERE o.user_id = #{userId}
+        AND o.status IN ('PAID', 'SHIPPED', 'DELIVERED', 'COMPLETED')
+        AND oi.deleted = 0
+        AND o.deleted = 0
+        ORDER BY oi.create_time DESC
+    </select>
+    
+    <!-- 检查用户是否购买过指定商品 -->
+    <select id="checkUserPurchasedProduct" resultType="boolean">
+        SELECT COUNT(*) > 0
+        FROM order_items oi
+        INNER JOIN orders o ON oi.order_id = o.id
+        WHERE o.user_id = #{userId}
+        AND oi.product_id = #{productId}
+        AND o.status IN ('PAID', 'SHIPPED', 'DELIVERED', 'COMPLETED')
+        AND oi.deleted = 0
+        AND o.deleted = 0
+    </select>
+    
+    <!-- 统计商品购买用户数量 -->
+    <select id="countProductBuyers" resultType="java.lang.Long">
+        SELECT COUNT(DISTINCT o.user_id)
+        FROM order_items oi
+        INNER JOIN orders o ON oi.order_id = o.id
+        WHERE oi.product_id = #{productId}
+        AND o.status IN ('PAID', 'SHIPPED', 'DELIVERED', 'COMPLETED')
+        AND oi.deleted = 0
+        AND o.deleted = 0
+    </select>
+    
+    <!-- 根据时间范围统计订单项数量 -->
+    <select id="countOrderItemsByTimeRange" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM order_items oi
+        INNER JOIN orders o ON oi.order_id = o.id
+        WHERE oi.create_time &gt;= #{startTime}
+        AND oi.create_time &lt;= #{endTime}
+        <if test="status != null">
+            AND o.status = #{status}
+        </if>
+        AND oi.deleted = 0
+        AND o.deleted = 0
+    </select>
+    
+    <!-- 根据时间范围统计订单项总金额 -->
+    <select id="sumOrderItemAmountByTimeRange" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(oi.total_price), 0)
+        FROM order_items oi
+        INNER JOIN orders o ON oi.order_id = o.id
+        WHERE oi.create_time &gt;= #{startTime}
+        AND oi.create_time &lt;= #{endTime}
+        <if test="status != null">
+            AND o.status = #{status}
+        </if>
+        AND oi.deleted = 0
+        AND o.deleted = 0
+    </select>
+    
+    <!-- 获取用户最近购买的商品 -->
+    <select id="selectUserRecentPurchases" resultMap="BaseResultMap">
+        SELECT oi.*
+        FROM order_items oi
+        INNER JOIN orders o ON oi.order_id = o.id
+        WHERE o.user_id = #{userId}
+        AND o.status IN ('PAID', 'SHIPPED', 'DELIVERED', 'COMPLETED')
+        AND oi.deleted = 0
+        AND o.deleted = 0
+        ORDER BY oi.create_time DESC
+        LIMIT #{limit}
+    </select>
+    
+    <!-- 检查订单项是否存在（根据订单项ID） -->
+    <select id="existsById" resultType="boolean">
+        SELECT COUNT(*) > 0
+        FROM order_items
+        WHERE id = #{id}
+        AND deleted = 0
+    </select>
+    
+    <!-- 检查订单项是否存在（根据订单ID） -->
+    <select id="existsByOrderId" resultType="boolean">
+        SELECT COUNT(*) > 0
+        FROM order_items
+        WHERE order_id = #{orderId}
+        AND deleted = 0
+    </select>
+    
+    <!-- 计算订单项总金额 -->
+    <select id="sumOrderItemAmount" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(total_price), 0)
+        FROM order_items
+        WHERE order_id = #{orderId}
+        AND deleted = 0
+    </select>
+    
+</mapper>

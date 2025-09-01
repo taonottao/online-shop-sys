@@ -1,0 +1,82 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: ecommerce-gateway
+  cloud:
+    nacos:
+      discovery:
+        server-addr: localhost:8848
+      config:
+        server-addr: localhost:8848
+        file-extension: yml
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      routes:
+        # 用户服务路由
+        - id: ecommerce-user
+          uri: lb://ecommerce-user
+          predicates:
+            - Path=/api/user/**
+          filters:
+            - StripPrefix=2
+        # 商品服务路由
+        - id: ecommerce-product
+          uri: lb://ecommerce-product
+          predicates:
+            - Path=/api/product/**
+          filters:
+            - StripPrefix=2
+        # 订单服务路由
+        - id: ecommerce-order
+          uri: lb://ecommerce-order
+          predicates:
+            - Path=/api/order/**
+          filters:
+            - StripPrefix=2
+        # 支付服务路由
+        - id: ecommerce-payment
+          uri: lb://ecommerce-payment
+          predicates:
+            - Path=/api/payment/**
+          filters:
+            - StripPrefix=2
+        # 评价服务路由
+        - id: ecommerce-review
+          uri: lb://ecommerce-review
+          predicates:
+            - Path=/api/review/**
+          filters:
+            - StripPrefix=2
+  redis:
+    host: localhost
+    port: 6379
+    database: 0
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 8
+        max-idle: 8
+        min-idle: 0
+
+# 监控配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    health:
+      show-details: always
+
+# 日志配置
+logging:
+  level:
+    com.ecommerce.gateway: debug
+    org.springframework.cloud.gateway: debug
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{50} - %msg%n"
